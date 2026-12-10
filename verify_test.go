@@ -98,8 +98,8 @@ func TestChecksumVerifierRequiresAnEntryForTheAsset(t *testing.T) {
 	release := Release{Tag: "v1.0.0", Assets: []Asset{asset, checksums}}
 
 	err := (ChecksumVerifier{}).Verify(context.Background(), source, release, asset, []byte("x"))
-	if !errors.Is(err, ErrNoChecksums) {
-		t.Fatalf("got %v, want ErrNoChecksums", err)
+	if !errors.Is(err, ErrNoChecksumEntry) || errors.Is(err, ErrNoChecksums) {
+		t.Fatalf("got %v, want ErrNoChecksumEntry alone", err)
 	}
 }
 
@@ -125,7 +125,7 @@ func TestFindChecksumFormats(t *testing.T) {
 	}
 
 	for _, checksums := range formats {
-		got, err := findChecksum([]byte(checksums), name)
+		got, err := findChecksum([]byte(checksums), "checksums.txt", name)
 		if err != nil {
 			t.Errorf("%q: %v", checksums, err)
 			continue
@@ -153,20 +153,11 @@ func TestFindChecksumPrefersExactOverBaseName(t *testing.T) {
 
 	checksums := nested + "  build/" + name + "\n" + exact + "  " + name + "\n"
 
-	got, err := findChecksum([]byte(checksums), name)
+	got, err := findChecksum([]byte(checksums), "checksums.txt", name)
 	if err != nil {
 		t.Fatalf("findChecksum: %v", err)
 	}
 	if got != exact {
 		t.Errorf("got the nested entry %s, want the exact one %s", got, exact)
-	}
-}
-
-func TestFindChecksumStillReportsAGenuineMiss(t *testing.T) {
-	checksums := digestOf([]byte("x")) + "  some_other_tool.tar.gz\n"
-
-	_, err := findChecksum([]byte(checksums), "tool_1.0.0_linux_amd64.tar.gz")
-	if !errors.Is(err, ErrNoChecksums) {
-		t.Fatalf("got %v, want ErrNoChecksums", err)
 	}
 }

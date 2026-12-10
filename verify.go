@@ -42,7 +42,7 @@ func (ChecksumVerifier) Verify(ctx context.Context, source Source, release Relea
 		return fmt.Errorf("fetch %s: %w", checksums.Name, err)
 	}
 
-	want, err := findChecksum(body, asset.Name)
+	want, err := findChecksum(body, checksums.Name, asset.Name)
 	if err != nil {
 		return err
 	}
@@ -85,7 +85,10 @@ func checksumAsset(release Release) (Asset, bool) {
 // An exact match still wins outright. The base name is only consulted when
 // nothing matched exactly, so a checksums file that deliberately distinguishes
 // two paths is never resolved by guessing between them.
-func findChecksum(checksums []byte, assetName string) (string, error) {
+//
+// checksumsName is the checksum file's own name, printed when it lists no
+// entry for assetName.
+func findChecksum(checksums []byte, checksumsName, assetName string) (string, error) {
 	var byBase string
 
 	scanner := bufio.NewScanner(bytes.NewReader(checksums))
@@ -108,7 +111,7 @@ func findChecksum(checksums []byte, assetName string) (string, error) {
 	if byBase != "" {
 		return byBase, nil
 	}
-	return "", fmt.Errorf("%w: no entry for %s", ErrNoChecksums, assetName)
+	return "", fmt.Errorf("%w: %s lists no %s", ErrNoChecksumEntry, checksumsName, assetName)
 }
 
 // baseName strips a leading directory from a checksums entry. Both separators

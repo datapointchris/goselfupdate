@@ -26,6 +26,11 @@ var (
 	// no alternative [Verifier] was configured.
 	ErrNoChecksums = errors.New("release publishes no checksum file")
 
+	// ErrNoChecksumEntry is returned when the release's checksum file was
+	// fetched and read but lists no entry for the asset being installed, under
+	// its own name or with a leading path.
+	ErrNoChecksumEntry = errors.New("checksum file has no entry for the asset")
+
 	// ErrChecksumMismatch is returned when a downloaded asset does not match
 	// its published checksum. Nothing is extracted or installed.
 	ErrChecksumMismatch = errors.New("checksum mismatch")
