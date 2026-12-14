@@ -97,10 +97,9 @@ pseudo-version, `v1.6.1-0.20260724161156-2c04703+dirty`, and a `git describe`
 string, `v1.2.3-4-gabc1234`, are both valid semver: they parse and sort
 correctly.
 
-So a caller asking "is this a real release" cannot use `IsValidVersion`, and every
-consumer had independently reimplemented the same `^v\d+\.\d+\.\d+$` regex to get
-the right answer. Exporting both predicates is what stopped that, and it is why two
-functions that look redundant are not.
+So a caller asking "is this a real release" cannot use `IsValidVersion`.
+`IsReleaseVersion` answers it, so a caller needs no `^v\d+\.\d+\.\d+$` regex of
+its own. That is why two functions that look redundant are not.
 
 ## Testing
 
@@ -131,9 +130,8 @@ supported platform, and runs the suite on a Windows runner.
 
 Push to main. The workflow validates on three operating systems and then tags,
 so the conventional-commit type is what picks the version. A tag cannot be
-retracted once the module proxy caches it, only superseded — which is why the
-checks run before the tag exists rather than after it, as they did while
-releases were cut by hand.
+retracted once the module proxy caches it, only superseded, so the checks run
+before the tag exists.
 
 `allow-initial-development-versions` holds this on 0.x. Without it,
 go-semantic-release treats any change on a 0.x repo as a major, so a bare `fix:`

@@ -232,8 +232,6 @@ func IsValidVersion(text string) bool {
 // *valid semver*: "0.20260724161156-2c04703" is a legal pre-release identifier,
 // so it parses and sorts below v1.6.1 exactly as the specification says. A
 // caller asking "is this a real release" therefore cannot use IsValidVersion.
-//
-// Every consumer had reimplemented this regex; it belongs here.
 func IsReleaseVersion(text string) bool {
 	parsed, ok := parseVersion(text)
 	// parseVersion accepts one or two components and zero-fills; a release

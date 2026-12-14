@@ -43,8 +43,8 @@ type GitHubSource struct {
 	// TokenFunc is a source of the caller's own, tried after the environment and
 	// before the command. Returning "" falls through.
 	//
-	// Reaching for gh no longer needs one — that is the default. This is for a
-	// credential neither the environment nor a command can produce.
+	// gh is the default, so this is for a credential neither the environment nor
+	// a command can produce.
 	//
 	// Called only when a request is about to be made, because a credential can
 	// be expensive to obtain and [autoupdate]'s gate declines most invocations
@@ -374,10 +374,9 @@ func (s *GitHubSource) getReleaseJSON(ctx context.Context, url string, into any)
 // rateLimitError names which ceiling was hit, because the two are different
 // problems with different fixes.
 //
-// One sentence for both misadvised whichever case it was not written for, and
-// telling someone to set a token when the request already carried one is the
-// worse half: it reads as advice to configure something already configured. The
-// authenticated case should be rare, so it says when the ceiling lifts rather
+// Each case gets its own message. Telling someone to set a token when the
+// request already carried one reads as advice to configure something already
+// configured. The authenticated case should be rare, so it says when the ceiling lifts rather
 // than what to change — there is nothing to change.
 func rateLimitError(resp *http.Response, authenticated bool) error {
 	resets := resetClock(resp.Header.Get("X-RateLimit-Reset"))
@@ -394,8 +393,8 @@ func rateLimitError(resp *http.Response, authenticated bool) error {
 //
 // A time rather than a duration, because the message is read out of a state
 // file long after the request that produced it and a duration would be counted
-// from the wrong instant. The raw header is an epoch integer, which is what the
-// message used to print.
+// from the wrong instant. The raw header is an epoch integer, which a reader
+// cannot place at a glance.
 func resetClock(header string) string {
 	seconds, err := strconv.ParseInt(header, 10, 64)
 	if err != nil {

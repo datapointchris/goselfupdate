@@ -101,7 +101,7 @@ func (c Config) resolve() (Config, error) {
 	// Token and TokenFunc are handed down rather than resolved here. The
 	// credential is the host's business, and a Source for another forge reads a
 	// different variable and runs a different command — neither of which this
-	// layer should know. Resolving here also made it eager, which is what
+	// layer should know. Resolving here would call TokenFunc eagerly, which
 	// TokenFunc exists to avoid.
 	if c.Source == nil {
 		c.Source = &GitHubSource{

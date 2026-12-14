@@ -262,7 +262,7 @@ func TestTokenFuncIsOnlyConsultedWhenNothingElseSuppliesTheToken(t *testing.T) {
 			if !ok {
 				t.Fatalf("Source is %T, want *GitHubSource", resolved.Source)
 			}
-			// resolve() no longer fills Config.Token. The credential is the
+			// resolve() leaves Config.Token as passed. The credential is the
 			// host's business, so the source resolves it and Config only hands
 			// down what the caller set.
 			if resolved.Token != testCase.token {
