@@ -126,7 +126,14 @@ func StateHome() string {
 
 // StatePath is where this machine's state for a tool lives.
 func StatePath(tool string) string {
-	return filepath.Join(StateHome(), tool, StateFilename(Machine()))
+	return statePathIn(StateHome(), tool)
+}
+
+// statePathIn is where this machine's state for a tool lives under directory.
+// Every reader and writer of the state file asks it, so the layout of a
+// directory, then the tool, then this machine's filename has one owner.
+func statePathIn(directory, tool string) string {
+	return filepath.Join(directory, tool, StateFilename(Machine()))
 }
 
 // ReadState returns a tool's state, or a zero value when it has never been
@@ -143,7 +150,7 @@ func ReadState(tool string) State {
 // the package testable without reassigning XDG_STATE_HOME -- a process-global
 // mutation that is neither concurrency-safe nor honest.
 func readStateAt(directory, tool string) State {
-	data, err := os.ReadFile(filepath.Join(directory, tool, StateFilename(Machine())))
+	data, err := os.ReadFile(statePathIn(directory, tool))
 	if err != nil {
 		return State{Tool: tool}
 	}
@@ -170,8 +177,8 @@ func writeState(directory string, state State) {
 	}
 	data = append(data, '\n')
 
-	filename := StateFilename(Machine())
-	path := filepath.Join(directory, state.Tool, filename)
+	path := statePathIn(directory, state.Tool)
+	filename := filepath.Base(path)
 	parent := filepath.Dir(path)
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return

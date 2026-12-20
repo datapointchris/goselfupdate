@@ -83,7 +83,7 @@ func (h *harness) run(ctx context.Context) Outcome {
 
 func (h *harness) state(t *testing.T) State {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(h.dir, "demo", StateFilename(Machine())))
+	data, err := os.ReadFile(statePathIn(h.dir, "demo"))
 	if err != nil {
 		t.Fatalf("state file: %v", err)
 	}
@@ -95,7 +95,7 @@ func (h *harness) state(t *testing.T) State {
 }
 
 func (h *harness) stateExists() bool {
-	_, err := os.Stat(filepath.Join(h.dir, "demo", StateFilename(Machine())))
+	_, err := os.Stat(statePathIn(h.dir, "demo"))
 	return err == nil
 }
 
@@ -347,11 +347,11 @@ func TestStateCarriesBothTimestampForms(t *testing.T) {
 
 func TestStateSurvivesACorruptFile(t *testing.T) {
 	h := newHarness(t, "v2.0.0")
-	path := filepath.Join(h.dir, "demo")
-	if err := os.MkdirAll(path, 0o755); err != nil {
+	path := statePathIn(h.dir, "demo")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(path, StateFilename(Machine())), []byte("not json {{{"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("not json {{{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
