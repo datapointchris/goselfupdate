@@ -81,9 +81,10 @@ exist because the alternative was worse on its own merits, and both stay:
   over time. That floor lands on every caller, and the code it replaces is a
   comparison function pinned by `FuzzParseVersion` and by the full ordering
   matrix from semver.org section 11.
-- `autoupdate`'s terminal detection (`os.Stat` plus `ModeCharDevice`, not
-  `x/term`) and its duration parsing, because `time.ParseDuration` rejects
-  `7d`. Both are a few lines against a package each.
+- `autoupdate`'s terminal detection rather than `x/term`, and its duration
+  parsing, because `time.ParseDuration` rejects `7d`. Both are a few lines
+  against a package each. On Unix a terminal is a character device other than
+  the null device, and on Windows it is a handle with a console mode.
 
 Neither is a reason to refuse an import that genuinely pays. A dependency that
 would carry real weight — a protocol client, a compression format, a parser —

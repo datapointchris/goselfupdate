@@ -267,6 +267,19 @@ func TestANonTerminalIsNeverNotified(t *testing.T) {
 	}
 }
 
+// The null device is a character device, as a terminal is, and nobody reads it.
+func TestTheNullDeviceIsNotATerminal(t *testing.T) {
+	null, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = null.Close() }()
+
+	if isTerminal(null) {
+		t.Errorf("%s passed for a terminal", os.DevNull)
+	}
+}
+
 // A Go build pseudo-version is valid semver, so the gate cannot merely parse
 // the version -- it has to ask whether it is a plain release.
 func TestADevBuildIsNeverNotified(t *testing.T) {

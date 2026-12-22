@@ -278,14 +278,6 @@ func isInteractive(config Config) bool {
 	return isTerminal(os.Stdout) && isTerminal(os.Stderr)
 }
 
-func isTerminal(file *os.File) bool {
-	info, err := file.Stat()
-	if err != nil {
-		return false
-	}
-	return info.Mode()&os.ModeCharDevice != 0
-}
-
 func readStateFrom(config Config) State {
 	return readStateAt(config.StateDir, config.Tool)
 }
