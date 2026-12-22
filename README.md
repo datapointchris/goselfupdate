@@ -305,11 +305,11 @@ until the window resets. A check the gate declines writes nothing, so a missing
 state file shows the network was never touched.
 
 `<machine>` is the bare lowercased hostname, with any domain dropped, or
-`unknown` when the hostname cannot be read. It is in the name because both
-fields the file carries describe one machine: the version installed here, and
-the instant this box last checked. A state directory shared between machines,
-by a file syncer or a network home directory, otherwise has two writers on one
-path. It then reports whichever wrote last as the state of all of them.
+`unknown` when the hostname cannot be read. It is in the name because the
+installed version, the last check's time and its error each describe one
+machine. A state directory shared between machines, by a file syncer or a
+network home directory, otherwise has two writers on one path. It then reports
+whichever wrote last as the state of all of them.
 `autoupdate.Machine` returns the name this process writes under.
 
 The Python and bash siblings, [pyselfupdate] and [bashselfupdate], write the

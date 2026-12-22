@@ -76,10 +76,9 @@ func CanonicalMachine(name string) string {
 //
 // The machine is part of the name because a state directory is a synced
 // directory on some installations, and Syncthing has no merge: two boxes
-// writing one path leaves one winner plus a conflict copy nobody reads. Both
-// fields this file carries — the version installed here and the instant this
-// box last checked — describe one machine, so the split costs nothing and makes
-// the collision unreachable.
+// writing one path leaves one winner plus a conflict copy nobody reads. The
+// installed version, the last check's time and its error each describe one
+// machine, so the split costs nothing and makes the collision unreachable.
 func StateFilename(machine string) string {
 	return "autoupdate-" + machine + ".json"
 }
