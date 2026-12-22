@@ -111,6 +111,10 @@ type Session struct {
 	results  chan Outcome
 	outcome  Outcome
 	finished bool
+
+	// stamped is the state Start wrote, which Finish adds an error to when it
+	// abandons the check.
+	stamped State
 }
 
 // Start runs the gate and, if it passes, begins a check in the background.
@@ -142,6 +146,7 @@ func Start(ctx context.Context, config Config) *Session {
 	// undoing the ordering this comment exists to protect.
 	stored = stamp(stored, config.Clock())
 	writeState(config.StateDir, stored)
+	session.stamped = stored
 
 	checkCtx, cancel := context.WithTimeout(ctx, config.Timeout)
 	session.cancel = cancel
@@ -176,7 +181,12 @@ func (s *Session) Finish() Outcome {
 		// token command on its own timeout, or a Source that never reads its
 		// context. Cancel it rather than make the user wait; the timestamp was
 		// already written, so this costs at most one skipped interval.
+		//
+		// The process usually exits before the check can record how it ended, so
+		// the failure is recorded here.
 		s.cancel()
+		s.stamped.LastError = fmt.Sprintf("the check was abandoned, with no answer %s after the command finished", s.config.Timeout)
+		writeState(s.config.StateDir, s.stamped)
 		s.outcome = Outcome{Skip: SkipFailed}
 		return s.outcome
 	}

@@ -21,10 +21,17 @@ type stubSource struct {
 	tag   string
 	err   error
 	calls atomic.Int64
+
+	// hold, when set, blocks every read until it is closed, whatever the
+	// context says.
+	hold chan struct{}
 }
 
 func (s *stubSource) LatestRelease(context.Context) (goselfupdate.Release, error) {
 	s.calls.Add(1)
+	if s.hold != nil {
+		<-s.hold
+	}
 	if s.err != nil {
 		return goselfupdate.Release{}, s.err
 	}
@@ -199,6 +206,31 @@ func TestAFailurePrintsNothing(t *testing.T) {
 
 	if h.out.Len() != 0 {
 		t.Errorf("the notify path printed an error: %q", h.out.String())
+	}
+}
+
+func TestAnAbandonedCheckIsRecordedAsAFailure(t *testing.T) {
+	h := newHarness(t, "v2.0.0")
+	h.source.hold = make(chan struct{})
+	h.config.Timeout = 10 * time.Millisecond
+
+	session := Start(context.Background(), h.config)
+	outcome := session.Finish()
+	state := h.state(t)
+
+	// The check writes the state file once released, so it has to end before
+	// the temporary directory goes.
+	close(h.source.hold)
+	<-session.results
+
+	if outcome.Skip != SkipFailed {
+		t.Errorf("skip = %q, want %q", outcome.Skip, SkipFailed)
+	}
+	if state.LastError == "" {
+		t.Error("the abandoned check was not recorded")
+	}
+	if state.CheckedAtEpoch != h.now.Unix() {
+		t.Errorf("checked_at_epoch = %d, want the stamp %d kept", state.CheckedAtEpoch, h.now.Unix())
 	}
 }
 
