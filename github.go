@@ -63,9 +63,9 @@ type GitHubSource struct {
 	// APIBase overrides [DefaultGitHubAPI].
 	APIBase string
 
-	// AllowPrerelease returns the newest release even if it is marked as a
+	// AllowPrerelease returns the highest version even if it is marked as a
 	// prerelease. GitHub's "latest release" endpoint excludes them, so this
-	// selects a different endpoint.
+	// reads the release list instead.
 	AllowPrerelease bool
 
 	// TagPrefix selects one release stream in a repository that publishes
@@ -114,11 +114,8 @@ func (r githubRelease) toRelease(tagPrefix string) Release {
 
 // LatestRelease implements [Source].
 func (s *GitHubSource) LatestRelease(ctx context.Context) (Release, error) {
-	if s.TagPrefix != "" {
-		return s.highestPrefixedRelease(ctx)
-	}
-	if s.AllowPrerelease {
-		return s.newestRelease(ctx)
+	if s.TagPrefix != "" || s.AllowPrerelease {
+		return s.highestListedRelease(ctx)
 	}
 
 	var release githubRelease
@@ -131,34 +128,19 @@ func (s *GitHubSource) LatestRelease(ctx context.Context) (Release, error) {
 	return release.toRelease(""), nil
 }
 
-// newestRelease takes the first non-draft entry from the release list, which
-// GitHub returns newest-first by creation date.
-func (s *GitHubSource) newestRelease(ctx context.Context) (Release, error) {
-	var releases []githubRelease
-	if err := s.getReleaseJSON(ctx, s.url("releases?per_page=20"), &releases); err != nil {
-		return Release{}, err
-	}
-	for _, release := range releases {
-		if !release.Draft && release.TagName != "" {
-			return release.toRelease(""), nil
-		}
-	}
-	return Release{}, fmt.Errorf("%w for %s/%s", ErrNoRelease, s.Owner, s.Repo)
-}
-
-// highestPrefixedRelease returns the highest-versioned release carrying
-// TagPrefix.
+// highestListedRelease returns the highest-versioned release in the release
+// list. It considers the tags carrying TagPrefix, which is every tag when the
+// prefix is empty, and prereleases only when AllowPrerelease is set.
 //
-// It selects by version rather than by position, unlike [newestRelease]. Within
-// one stream those can disagree — a patch to an older line (cli/v1.4.1)
-// published after a newer minor (cli/v1.5.0) sits earlier in a list GitHub
-// orders by creation date — and offering that as an "update" would move the
-// caller backwards.
+// It selects by version rather than by position. Within one stream those can
+// disagree — a patch to an older line (cli/v1.4.1) published after a newer
+// minor (cli/v1.5.0) sits earlier in a list GitHub orders by creation date —
+// and offering that as an "update" would move the caller backwards.
 //
 // The page is the API maximum because the list interleaves every stream in the
 // repository: the component being asked about may be far down a page otherwise
 // dominated by another one.
-func (s *GitHubSource) highestPrefixedRelease(ctx context.Context) (Release, error) {
+func (s *GitHubSource) highestListedRelease(ctx context.Context) (Release, error) {
 	var releases []githubRelease
 	if err := s.getReleaseJSON(ctx, s.url("releases?per_page=100"), &releases); err != nil {
 		return Release{}, err
@@ -184,11 +166,15 @@ func (s *GitHubSource) highestPrefixedRelease(ctx context.Context) (Release, err
 		}
 	}
 
-	if best.Tag == "" {
+	switch {
+	case best.Tag != "":
+		return best, nil
+	case s.TagPrefix != "":
 		return Release{}, fmt.Errorf("%w for %s/%s with tag prefix %q",
 			ErrNoRelease, s.Owner, s.Repo, s.TagPrefix)
+	default:
+		return Release{}, fmt.Errorf("%w for %s/%s", ErrNoRelease, s.Owner, s.Repo)
 	}
-	return best, nil
 }
 
 // Download implements [Source].

@@ -193,15 +193,17 @@ func TestGitHubSourceReportsNoRelease(t *testing.T) {
 }
 
 // GitHub's "latest release" endpoint excludes prereleases, so AllowPrerelease
-// has to select the list endpoint instead and skip drafts.
+// has to select the list endpoint instead. There the highest version wins over
+// a draft, a tag that is no version, and a later patch to an older line.
 func TestGitHubSourceAllowPrereleaseUsesListEndpoint(t *testing.T) {
 	var requested string
 	source := newGitHubServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requested = r.URL.Path
 		writeJSON(t, w, []map[string]any{
-			{"tag_name": "v2.0.0-rc.1", "draft": true, "prerelease": true},
+			{"tag_name": "v2.0.0-rc.3", "draft": true, "prerelease": true},
+			{"tag_name": "nightly", "draft": false, "prerelease": true},
+			{"tag_name": "v1.0.1", "draft": false, "prerelease": false},
 			{"tag_name": "v2.0.0-rc.2", "draft": false, "prerelease": true},
-			{"tag_name": "v1.0.0", "draft": false, "prerelease": false},
 		})
 	})
 	source.AllowPrerelease = true
@@ -214,7 +216,7 @@ func TestGitHubSourceAllowPrereleaseUsesListEndpoint(t *testing.T) {
 		t.Errorf("requested %s, want the releases list", requested)
 	}
 	if release.Tag != "v2.0.0-rc.2" {
-		t.Errorf("got %s, want the newest non-draft release", release.Tag)
+		t.Errorf("got %s, want the highest published version", release.Tag)
 	}
 	if !release.Prerelease {
 		t.Error("Prerelease flag was not carried through")
