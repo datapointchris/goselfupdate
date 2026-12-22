@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -65,6 +66,33 @@ func TestUpdateToInstallsNewerRelease(t *testing.T) {
 	}
 	if string(installed) != binaryContent {
 		t.Errorf("binary not replaced: %q", installed)
+	}
+}
+
+func TestUpdateToRewritesTheFileBehindALink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("creating a symbolic link needs a privilege on Windows")
+	}
+
+	target := stageBinary(t)
+	link := filepath.Join(t.TempDir(), "tool")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := UpdateTo(context.Background(), stubConfig(newStubRelease(t, "v1.2.0"), "v1.1.0"), link); err != nil {
+		t.Fatalf("UpdateTo: %v", err)
+	}
+
+	if destination, err := os.Readlink(link); err != nil || destination != target {
+		t.Errorf("link reads (%q, %v), want it still pointing at %q", destination, err, target)
+	}
+	installed, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(installed) != binaryContent {
+		t.Errorf("the file behind the link holds %q, want the release's binary", installed)
 	}
 }
 

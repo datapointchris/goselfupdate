@@ -73,7 +73,8 @@ func Update(ctx context.Context, cfg Config) (Result, error) {
 
 // UpdateTo is [Update] against an explicit path rather than the running
 // executable. It is what to call to update a binary other than this one, and
-// what tests use to avoid replacing the test binary.
+// what tests use to avoid replacing the test binary. A target that is a
+// symbolic link is resolved, as Update resolves the running executable's.
 func UpdateTo(ctx context.Context, cfg Config, target string) (Result, error) {
 	resolved, err := cfg.resolve()
 	if err != nil {
@@ -104,6 +105,15 @@ func UpdateTo(ctx context.Context, cfg Config, target string) (Result, error) {
 	binary, err := extractBinary(asset, data, resolved.Binary)
 	if err != nil {
 		return Result{}, err
+	}
+
+	// A rename onto a symbolic link replaces the link, so the install goes to
+	// the file behind it.
+	if info, err := os.Lstat(target); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		target, err = filepath.EvalSymlinks(target)
+		if err != nil {
+			return Result{}, err
+		}
 	}
 
 	if err := replaceBinary(target, binary); err != nil {
