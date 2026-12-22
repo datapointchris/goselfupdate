@@ -61,11 +61,10 @@ const rollbackSuffix = ".old"
 // error when there is nothing to remove. Calling it early in main keeps a
 // stale copy from accumulating next to the installed binary.
 func CleanupOldBinary() error {
-	executable, err := os.Executable()
-	if err != nil {
-		return err
+	executable, err := runningBinary()
+	if err == nil {
+		err = os.Remove(executable + rollbackSuffix)
 	}
-	err = os.Remove(executable + rollbackSuffix)
 	if os.IsNotExist(err) {
 		return nil
 	}

@@ -159,6 +159,9 @@ func canonical(version string) string {
 	return "v" + version
 }
 
+// runningBinary is the real file this process runs from, with symbolic links
+// resolved. [Update] replaces that file, so [CleanupOldBinary] looks beside it
+// for the copy an update displaced.
 func runningBinary() (string, error) {
 	executable, err := os.Executable()
 	if err != nil {
