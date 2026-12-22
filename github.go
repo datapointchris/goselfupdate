@@ -208,12 +208,16 @@ func (s *GitHubSource) Changelog(ctx context.Context, fromTag, toTag string) ([]
 			} `json:"commit"`
 		} `json:"commits"`
 	}
-	// The versions handed in come from [Release.Tag], which has TagPrefix
-	// stripped — but compare resolves git refs, and the refs that exist in the
-	// repository are the prefixed ones.
-	from := s.TagPrefix + fromTag
-	to := s.TagPrefix + toTag
-	if err := s.getJSON(ctx, s.url("compare/"+from+"..."+to), &payload); err != nil {
+	err := s.getJSON(ctx, s.compareURL(fromTag, toTag), &payload)
+
+	// [Result.From] and [Result.To] always carry a "v", and a repository that
+	// tags 1.2.3 has no ref by that name. So a 404 is asked once more without it.
+	bareFrom, bareTo := strings.TrimPrefix(fromTag, "v"), strings.TrimPrefix(toTag, "v")
+	var notFound *notFoundError
+	if errors.As(err, &notFound) && (bareFrom != fromTag || bareTo != toTag) {
+		err = s.getJSON(ctx, s.compareURL(bareFrom, bareTo), &payload)
+	}
+	if err != nil {
 		return nil, err
 	}
 
@@ -225,6 +229,13 @@ func (s *GitHubSource) Changelog(ctx context.Context, fromTag, toTag string) ([]
 		}
 	}
 	return subjects, nil
+}
+
+// compareURL compares two versions as git refs. [Release.Tag] has TagPrefix
+// stripped, and the refs that exist in the repository are the prefixed ones, so
+// the prefix goes back on.
+func (s *GitHubSource) compareURL(from, to string) string {
+	return s.url("compare/" + s.TagPrefix + from + "..." + s.TagPrefix + to)
 }
 
 func (s *GitHubSource) url(path string) string {

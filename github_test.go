@@ -407,6 +407,28 @@ func TestGitHubSourceChangelogRestoresTagPrefix(t *testing.T) {
 	}
 }
 
+// [Result.From] and [Result.To] always carry a "v", and a repository tagged
+// 1.2.3 has no such ref for compare to resolve.
+func TestGitHubSourceChangelogFindsTagsWithoutAV(t *testing.T) {
+	source := newGitHubServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/compare/1.0.0...1.1.0") {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		writeJSON(t, w, map[string]any{
+			"commits": []map[string]any{{"commit": map[string]any{"message": "feat: a thing"}}},
+		})
+	})
+
+	subjects, err := source.Changelog(context.Background(), "v1.0.0", "v1.1.0")
+	if err != nil {
+		t.Fatalf("Changelog: %v", err)
+	}
+	if len(subjects) != 1 || subjects[0] != "feat: a thing" {
+		t.Errorf("got %v", subjects)
+	}
+}
+
 // browser_download_url is a github.com link that ignores an Authorization
 // header, so a private repository answers it with 404 no matter how good the
 // token is. Downloads have to go through the API asset endpoint, which
