@@ -69,7 +69,7 @@ type Config struct {
 	// os.Stderr.
 	Out io.Writer
 
-	// Interactive overrides terminal detection. Nil detects. Set it to false
+	// Interactive overrides terminal detection. Nil detects. Point it at false
 	// from a program that already knows it is writing somewhere a human will
 	// not read -- into a pager, a log, a structured-output mode -- since
 	// nothing about the streams themselves reveals that.

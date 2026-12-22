@@ -293,8 +293,9 @@ The interval is `Config.Interval`, else `<TOOL>_AUTO_UPDATE_INTERVAL`, else
 `AUTO_UPDATE_INTERVAL`, else 24 hours. Both variables take `30s`, `45m`, `12h`,
 `7d` or a bare number of seconds. A value that does not parse is ignored.
 
-`Config.Interactive` overrides terminal detection. Pass `false` from a program
-that already knows it is writing into a pager or a structured-output mode.
+`Config.Interactive` is a `*bool` that overrides terminal detection, and nil
+detects. Pass a pointer to `false` from a program that already knows it is
+writing into a pager or a structured-output mode.
 
 State lives in
 `${XDG_STATE_HOME:-~/.local/state}/<tool>/autoupdate-<machine>.json`, and
