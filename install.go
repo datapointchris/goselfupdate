@@ -9,9 +9,10 @@ import (
 // replaceBinary installs new bytes over an existing executable.
 //
 // The temporary file is created in the target's own directory because a rename
-// cannot cross filesystems, and rename is what makes the installation atomic:
-// a reader either sees the whole old file or the whole new one, never a
-// half-written binary.
+// cannot cross filesystems. Renaming a finished file into place means a reader
+// never sees a half-written binary. On Unix that is one rename, so a reader
+// sees the whole old file or the whole new one. Windows takes two, and between
+// them no file exists at target.
 func replaceBinary(target string, binary []byte) error {
 	directory := filepath.Dir(target)
 

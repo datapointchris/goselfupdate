@@ -3,7 +3,7 @@
 A Go library that gives a CLI its `update` command and its once-a-day notice
 that a newer release exists. It reads releases from GitHub, verifies the
 download against the release's checksum file, and swaps the running executable
-in one rename.
+for the new one.
 
 It has two packages. The root package installs a release, and backs the
 `update` command a user types. `autoupdate` only tells: it checks in the
@@ -113,7 +113,7 @@ anonymous request works against a public repository. A private one needs a
 token from one of the four sources under Authentication below, and a logged-in
 `gh` is one of them.
 
-## `Update` — find the asset by name, verify it, then swap the binary in one rename
+## `Update` — find the asset by name, verify it, then swap the binary
 
 ```go
 goselfupdate.Check(ctx, config)                             // is a newer release out? downloads and writes nothing
@@ -142,10 +142,12 @@ overwriting a working binary with one built for another architecture.
 **Verification precedes extraction.** Nothing unverified is passed to an
 archive reader or written to disk.
 
-**Replacement is atomic.** The release's binary is staged in the target's own
-directory, flushed to disk, and renamed into place. An interrupted update
-cannot leave a half-written executable. On Unix a running process holds its
-executable by inode, so the rename is safe mid-execution. Symbolic links are
+**Replacement is atomic on Unix.** The release's binary is staged in the
+target's own directory, flushed to disk, and renamed into place. An interrupted
+update cannot leave a half-written executable. On Unix that is one rename. A
+running process holds its executable by inode, so the rename is safe
+mid-execution. Windows takes two renames. A crash between them leaves the old
+binary at `<name>.old` and nothing at the original path. Symbolic links are
 resolved first, so an update rewrites the real file rather than replacing a
 link with a binary.
 
