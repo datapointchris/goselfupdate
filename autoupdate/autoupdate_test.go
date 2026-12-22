@@ -114,11 +114,11 @@ func TestNotifiesWhenBehind(t *testing.T) {
 	if !outcome.Checked || !outcome.UpdateAvailable() {
 		t.Fatalf("expected an available update, got %+v", outcome)
 	}
-	if got := h.out.String(); !strings.Contains(got, "demo v2.0.0 available (running v1.0.0)") {
-		t.Errorf("notice missing or wrong: %q", got)
-	}
-	if !strings.Contains(h.out.String(), "run `demo update`") {
-		t.Errorf("notice does not say what to run: %q", h.out.String())
+	// The notice is the one line this package prints, and the README documents
+	// it, so it is compared whole.
+	want := "demo v2.0.0 available (running v1.0.0) — run `demo update`\n"
+	if got := h.out.String(); got != want {
+		t.Errorf("notice = %q, want %q", got, want)
 	}
 }
 
@@ -410,13 +410,14 @@ func TestFinishIsIdempotent(t *testing.T) {
 	session := Start(context.Background(), h.config)
 
 	first := session.Finish()
+	printed := h.out.Len()
 	second := session.Finish()
 
 	if first != second {
 		t.Errorf("Finish returned %+v then %+v", first, second)
 	}
-	if count := strings.Count(h.out.String(), "available"); count != 1 {
-		t.Errorf("printed the notice %d times, want 1", count)
+	if h.out.Len() != printed {
+		t.Errorf("the second Finish printed again: %q", h.out.String())
 	}
 }
 
