@@ -354,18 +354,11 @@ func (c Config) resolved() Config {
 	return c
 }
 
+// intervalFromEnv needs Tool and Environ set, so resolved fills in both before
+// calling it.
 func (c Config) intervalFromEnv() time.Duration {
-	environ := c.Environ
-	if environ == nil {
-		environ = os.LookupEnv
-	}
-	tool := c.Tool
-	if tool == "" {
-		tool = c.Update.Binary
-	}
-
-	for _, name := range []string{toolVariable(tool, sharedIntervalVariable), sharedIntervalVariable} {
-		if raw, ok := environ(name); ok {
+	for _, name := range []string{toolVariable(c.Tool, sharedIntervalVariable), sharedIntervalVariable} {
+		if raw, ok := c.Environ(name); ok {
 			if parsed, valid := parseInterval(raw); valid {
 				return parsed
 			}
