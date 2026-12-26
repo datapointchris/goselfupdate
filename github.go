@@ -299,20 +299,43 @@ func (s *GitHubSource) fetch(ctx context.Context, url, accept string) ([]byte, e
 		client = http.DefaultClient
 	}
 
-	resp, err := client.Do(req)
+	resp, err := refusingPlaintextRedirects(client, url).Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	if !secure(resp.Request.URL) {
-		return nil, fmt.Errorf("%w: %s redirected to %s", ErrInsecureURL, url, resp.Request.URL)
-	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, statusError(resp, url, token != "")
 	}
 
 	return io.ReadAll(io.LimitReader(resp.Body, maxResponseSize))
+}
+
+// maxRedirects is net/http's own limit, kept for a client with no CheckRedirect.
+const maxRedirects = 10
+
+// refusingPlaintextRedirects returns a copy of client that refuses every hop of
+// a redirect chain that is not https or loopback, before the hop is requested.
+// A same-host hop keeps the Authorization header, so checking only the first
+// and the last URL would let a plaintext hop in between carry the token. The
+// copy shares the client's transport, and the caller's client is left as it is.
+func refusingPlaintextRedirects(client *http.Client, url string) *http.Client {
+	guarded := *client
+	callerPolicy := client.CheckRedirect
+	guarded.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if !secure(req.URL) {
+			return fmt.Errorf("%w: %s redirected to %s", ErrInsecureURL, url, req.URL)
+		}
+		if callerPolicy != nil {
+			return callerPolicy(req, via)
+		}
+		if len(via) >= maxRedirects {
+			return fmt.Errorf("stopped after %d redirects", maxRedirects)
+		}
+		return nil
+	}
+	return &guarded
 }
 
 // secure reports whether u is https, or any scheme to loopback, where no network

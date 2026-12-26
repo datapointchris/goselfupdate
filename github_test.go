@@ -492,3 +492,17 @@ func TestAPlaintextURLIsRefusedBeforeAnyRequest(t *testing.T) {
 		t.Fatalf("err = %v, want ErrInsecureURL", err)
 	}
 }
+
+// A same-host hop keeps the Authorization header, so a plaintext hop anywhere
+// in a redirect chain is refused before it is requested.
+func TestAPlaintextRedirectIsRefusedBeforeItIsFollowed(t *testing.T) {
+	source := newGitHubServer(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://plaintext.example.invalid/releases/latest", http.StatusFound)
+	})
+	source.Token = "secret"
+
+	_, err := source.LatestRelease(context.Background())
+	if !errors.Is(err, ErrInsecureURL) {
+		t.Fatalf("err = %v, want ErrInsecureURL", err)
+	}
+}
