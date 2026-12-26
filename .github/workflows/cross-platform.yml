@@ -1,4 +1,4 @@
-name: "Cross-platform: macOS, Windows, oldest Go, cross-compile, fuzz"
+name: "Cross-platform: Windows, oldest Go, cross-compile, fuzz"
 
 # No push trigger: release.yml calls this on every push to main.
 on:
@@ -8,65 +8,15 @@ on:
 permissions:
   contents: read
 
-# Windows runners default to PowerShell, which splits an argument like
-# -coverprofile=coverage.out at the '='.
-defaults:
-  run:
-    shell: bash
-
 jobs:
-  # The README claims Linux, macOS and Windows support and a Go floor. Both are
-  # only true if they are actually exercised.
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-26.04, macos-latest, windows-latest]
-        go: [floor, stable]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-go@v7
-        with:
-          # The floor is whatever go.mod declares. A literal version here falls
-          # behind when go.mod is raised, and setup-go then installs a Go that
-          # refuses to build the module.
-          go-version: ${{ matrix.go == 'stable' && 'stable' || '' }}
-          go-version-file: go.mod
-
-      - run: go build ./...
-
-      - run: go vet ./...
-
-      - run: go test -race -coverprofile=coverage.out ./...
-
-      - name: Report coverage
-        if: matrix.os == 'ubuntu-26.04' && matrix.go == 'stable'
-        run: go tool cover -func=coverage.out | tail -1
-
-  # Windows is the platform whose install path cannot be unit-tested from a
-  # Unix runner, and the one where a build-tag mistake hides until someone
-  # tries to use it.
-  cross-compile:
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-
-      - name: Build every supported platform
-        run: |
-          for pair in linux/amd64 linux/arm64 linux/386 \
-                      darwin/amd64 darwin/arm64 \
-                      windows/amd64 windows/arm64 windows/386 \
-                      freebsd/amd64; do
-            echo "==> $pair"
-            GOOS="${pair%%/*}" GOARCH="${pair##*/}" go build ./...
-            GOOS="${pair%%/*}" GOARCH="${pair##*/}" go vet ./...
-          done
+  # Windows runs install_windows.go and autoupdate/terminal_windows.go, which no
+  # other leg runs. macOS and the other targets are built and vetted on Linux.
+  cross-platform:
+    uses: datapointchris/reusable-workflows/.github/workflows/cross-platform.yml@v1
+    with:
+      stack: go
+      os: '["ubuntu-26.04","windows-latest"]'
+      targets: linux/amd64 linux/arm64 linux/386 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64 windows/386 freebsd/amd64
 
   fuzz:
     runs-on: ubuntu-26.04
