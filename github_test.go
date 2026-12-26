@@ -387,6 +387,51 @@ func TestGitHubSourceTagPrefixWithNoMatchingStream(t *testing.T) {
 	}
 }
 
+// The list interleaves every stream, so a stream can sit pages behind another.
+// The search reads on until it finds the stream. When its page bound stops it
+// first, the result says the search was incomplete rather than that the stream
+// never released.
+func TestGitHubSourceTagPrefixReadsPastAFullPage(t *testing.T) {
+	otherStream := make([]map[string]any, releasesPerPage)
+	for i := range otherStream {
+		otherStream[i] = map[string]any{"tag_name": "api/v1.0.0"}
+	}
+	cases := map[string]struct {
+		streamOnPage string
+		wantTag      string
+		wantErr      error
+		wantRequests int
+	}{
+		"stream on the second page":  {streamOnPage: "2", wantTag: "v1.3.0", wantRequests: 2},
+		"stream past the page bound": {wantErr: ErrReleaseSearchIncomplete, wantRequests: maxReleasePages},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			requests := 0
+			source := newGitHubServer(t, func(w http.ResponseWriter, r *http.Request) {
+				requests++
+				if r.URL.Query().Get("page") == tc.streamOnPage {
+					writeJSON(t, w, []map[string]any{{"tag_name": "cli/v1.3.0"}})
+					return
+				}
+				writeJSON(t, w, otherStream)
+			})
+			source.TagPrefix = "cli/"
+
+			release, err := source.LatestRelease(context.Background())
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("err = %v, want %v", err, tc.wantErr)
+			}
+			if release.Tag != tc.wantTag {
+				t.Errorf("tag = %q, want %q", release.Tag, tc.wantTag)
+			}
+			if requests != tc.wantRequests {
+				t.Errorf("made %d requests, want %d", requests, tc.wantRequests)
+			}
+		})
+	}
+}
+
 // Release.Tag is a bare version, but compare resolves git refs and the refs in
 // the repository are the prefixed ones.
 func TestGitHubSourceChangelogRestoresTagPrefix(t *testing.T) {

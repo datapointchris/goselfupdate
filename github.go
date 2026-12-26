@@ -137,44 +137,70 @@ func (s *GitHubSource) LatestRelease(ctx context.Context) (Release, error) {
 // minor (cli/v1.5.0) sits earlier in a list GitHub orders by creation date —
 // and offering that as an "update" would move the caller backwards.
 //
-// The page is the API maximum because the list interleaves every stream in the
-// repository: the component being asked about may be far down a page otherwise
-// dominated by another one.
+// The list interleaves every stream in the repository, so the component being
+// asked about may sit pages behind another one. The walk reads pages at the
+// API maximum until a page holds a release in the stream or the list ends.
+// It reads at most maxReleasePages. A walk stopped by that bound returns
+// [ErrReleaseSearchIncomplete], so a search that read only part of the list
+// never reads as [ErrNoRelease].
 func (s *GitHubSource) highestListedRelease(ctx context.Context) (Release, error) {
-	var releases []githubRelease
-	if err := s.getReleaseJSON(ctx, s.url("releases?per_page=100"), &releases); err != nil {
-		return Release{}, err
-	}
-
 	var best Release
-	for _, release := range releases {
-		if release.Draft || release.TagName == "" {
-			continue
+	for page := 1; page <= maxReleasePages; page++ {
+		var releases []githubRelease
+		url := s.url(fmt.Sprintf("releases?per_page=%d&page=%d", releasesPerPage, page))
+		if err := s.getReleaseJSON(ctx, url, &releases); err != nil {
+			return Release{}, err
 		}
-		if release.Prerelease && !s.AllowPrerelease {
-			continue
+		for _, release := range releases {
+			candidate, ok := s.listedCandidate(release)
+			if !ok {
+				continue
+			}
+			if best.Tag == "" || compareVersion(canonical(candidate.Tag), canonical(best.Tag)) > 0 {
+				best = candidate
+			}
 		}
-		if !strings.HasPrefix(release.TagName, s.TagPrefix) {
-			continue
+		if best.Tag != "" {
+			return best, nil
 		}
-		candidate := release.toRelease(s.TagPrefix)
-		if !isValidVersion(canonical(candidate.Tag)) {
-			continue
-		}
-		if best.Tag == "" || compareVersion(canonical(candidate.Tag), canonical(best.Tag)) > 0 {
-			best = candidate
+		if len(releases) < releasesPerPage {
+			return Release{}, s.noListedRelease()
 		}
 	}
+	return Release{}, fmt.Errorf("%w: read %d releases of %s/%s and found none with tag prefix %q",
+		ErrReleaseSearchIncomplete, maxReleasePages*releasesPerPage, s.Owner, s.Repo, s.TagPrefix)
+}
 
-	switch {
-	case best.Tag != "":
-		return best, nil
-	case s.TagPrefix != "":
-		return Release{}, fmt.Errorf("%w for %s/%s with tag prefix %q",
-			ErrNoRelease, s.Owner, s.Repo, s.TagPrefix)
-	default:
-		return Release{}, fmt.Errorf("%w for %s/%s", ErrNoRelease, s.Owner, s.Repo)
+// releasesPerPage is the API's maximum page size for the release list.
+const releasesPerPage = 100
+
+// maxReleasePages bounds the walk through the release list at 1,000 releases.
+const maxReleasePages = 10
+
+// listedCandidate reports whether a listed release belongs to the stream and is
+// a usable version, and returns it with the prefix removed.
+func (s *GitHubSource) listedCandidate(release githubRelease) (Release, bool) {
+	if release.Draft || release.TagName == "" {
+		return Release{}, false
 	}
+	if release.Prerelease && !s.AllowPrerelease {
+		return Release{}, false
+	}
+	if !strings.HasPrefix(release.TagName, s.TagPrefix) {
+		return Release{}, false
+	}
+	candidate := release.toRelease(s.TagPrefix)
+	if !isValidVersion(canonical(candidate.Tag)) {
+		return Release{}, false
+	}
+	return candidate, true
+}
+
+func (s *GitHubSource) noListedRelease() error {
+	if s.TagPrefix != "" {
+		return fmt.Errorf("%w for %s/%s with tag prefix %q", ErrNoRelease, s.Owner, s.Repo, s.TagPrefix)
+	}
+	return fmt.Errorf("%w for %s/%s", ErrNoRelease, s.Owner, s.Repo)
 }
 
 // Download implements [Source].

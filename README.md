@@ -203,8 +203,10 @@ most recently. A CLI would eventually try to install its own application's
 release. A prefix switches to the release list, filters it, and picks the
 highest version rather than the most recently created. So a patch to an older
 line, published after a newer minor, is not offered as an update. The search
-reads one page of the list at the API's maximum page size, so a component whose
-newest release sits deeper than that is reported as `ErrNoRelease`.
+reads the list 100 releases a page, until a page holds a release in the stream
+or the list ends. It reads at most 10 pages. When that bound stops it, it
+returns `ErrReleaseSearchIncomplete` rather than `ErrNoRelease`, because the
+stream may still have a release further back.
 
 Tags come back with the prefix removed. `Release.Tag`, `Result.From` and
 `Result.To` are versions, and the repository's tag layout stays internal.

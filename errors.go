@@ -14,6 +14,11 @@ var (
 	// ErrNoRelease is returned when the source publishes no usable release.
 	ErrNoRelease = errors.New("no release found")
 
+	// ErrReleaseSearchIncomplete is returned when a search of the release list
+	// reached its page bound without finding a release in the stream. The stream
+	// may still have a release further back, so this is not [ErrNoRelease].
+	ErrReleaseSearchIncomplete = errors.New("release search stopped before the end of the release list")
+
 	// ErrNoAsset is returned when a release carries nothing for the running
 	// platform.
 	ErrNoAsset = errors.New("no release asset for this platform")
