@@ -377,7 +377,7 @@ func secure(u *neturl.URL) bool {
 func statusError(resp *http.Response, url string, authenticated bool) error {
 	switch {
 	case resp.StatusCode == http.StatusForbidden && resp.Header.Get("X-RateLimit-Remaining") == "0":
-		return rateLimitError(resp, authenticated)
+		return &rateLimitError{authenticated: authenticated, resets: resetTime(resp.Header.Get("X-RateLimit-Reset"))}
 	case resp.StatusCode == http.StatusUnauthorized:
 		return fmt.Errorf("github rejected the token for %s", url)
 	case resp.StatusCode == http.StatusNotFound:
@@ -424,27 +424,44 @@ func (s *GitHubSource) getReleaseJSON(ctx context.Context, url string, into any)
 // request already carried one reads as advice to configure something already
 // configured. The authenticated case should be rare, so it says when the ceiling lifts rather
 // than what to change — there is nothing to change.
-func rateLimitError(resp *http.Response, authenticated bool) error {
-	resets := resetClock(resp.Header.Get("X-RateLimit-Reset"))
-	if authenticated {
-		return fmt.Errorf("github's authenticated rate limit (5,000/hour) is exhausted%s", resets)
+type rateLimitError struct {
+	// authenticated reports whether the request carried a token.
+	authenticated bool
+	// resets is when the ceiling lifts, or zero when the header was absent or
+	// unusable.
+	resets time.Time
+}
+
+func (e *rateLimitError) Error() string {
+	resets := resetClock(e.resets)
+	if e.authenticated {
+		return fmt.Sprintf("github's authenticated rate limit (5,000/hour) is exhausted%s", resets)
 	}
-	return fmt.Errorf(
+	return fmt.Sprintf(
 		"github's anonymous rate limit (60/hour, shared by every host on this IP) is exhausted%s; "+
 			"run `gh auth login`, or set GITHUB_TOKEN, for the 5,000/hour authenticated limit", resets)
 }
 
-// resetClock renders the reset header as a wall-clock time, or nothing when it
+// resetTime reads the reset header, an epoch integer, or returns zero when it
 // is absent or unusable.
+func resetTime(header string) time.Time {
+	seconds, err := strconv.ParseInt(header, 10, 64)
+	if err != nil {
+		return time.Time{}
+	}
+	return time.Unix(seconds, 0)
+}
+
+// resetClock renders the reset as a wall-clock time, or nothing when it is
+// unknown.
 //
 // A time rather than a duration, because the message is read out of a state
 // file long after the request that produced it and a duration would be counted
 // from the wrong instant. The raw header is an epoch integer, which a reader
 // cannot place at a glance.
-func resetClock(header string) string {
-	seconds, err := strconv.ParseInt(header, 10, 64)
-	if err != nil {
+func resetClock(resets time.Time) string {
+	if resets.IsZero() {
 		return ""
 	}
-	return "; resets at " + time.Unix(seconds, 0).UTC().Format("15:04") + " UTC"
+	return "; resets at " + resets.UTC().Format("15:04") + " UTC"
 }
