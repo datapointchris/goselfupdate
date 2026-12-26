@@ -144,7 +144,9 @@ func Changelog(ctx context.Context, cfg Config, fromTag, toTag string) ([]string
 func currentVersion(version string) (string, error) {
 	canonicalised := canonical(version)
 	if !isValidVersion(canonicalised) {
-		return "", fmt.Errorf("%w: version %q", ErrDevBuild, version)
+		return "", fmt.Errorf("%w: version %q does not parse as a version; "+
+			"install a published release, or build with the version injected, "+
+			`as -ldflags "-X main.version=v1.2.3" does`, ErrDevBuild, version)
 	}
 	return canonicalised, nil
 }
