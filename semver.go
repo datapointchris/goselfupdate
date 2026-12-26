@@ -218,7 +218,9 @@ func Canonical(version string) string {
 	return canonical(version)
 }
 
-// IsValidVersion reports whether text is a semantic version.
+// IsValidVersion reports whether text parses as a version: an optional leading
+// "v", one to three numeric parts, and an optional pre-release and build
+// metadata. "1.2" and "v1" pass, zero-filled to 1.2.0 and 1.0.0.
 func IsValidVersion(text string) bool {
 	return isValidVersion(text)
 }

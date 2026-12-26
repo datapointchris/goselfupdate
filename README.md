@@ -91,14 +91,17 @@ go build -ldflags "-X main.version=v0.0.1" -o tool .  # stands in for an old rel
 ./tool update                                         # proves it: From and To match, applied: false
 ```
 
-**A version that is not semver refuses.** `Update` returns `ErrDevBuild` for
-an empty version, `dev`, or anything else that does not parse as semver. It
-returns before any request is made. There is nothing meaningful to compare, and
-an update would silently discard whatever local build was in place.
+**A version that does not parse refuses.** `Update` returns `ErrDevBuild` for
+an empty version, `dev`, or anything else that does not parse as a version.
+Parsing accepts one to three numeric parts, so `1.2` counts as `1.2.0` and `v1`
+as `1.0.0`. It returns before any request is made. There is nothing meaningful
+to compare, and an update would silently discard whatever local build was in
+place.
 
-The background check is stricter. It also skips a pre-release, and a Go
-pseudo-version such as `v1.6.1-0.20260724161156-2c04703+dirty`, which is valid
-semver. `goselfupdate.IsReleaseVersion` is that stricter test. A caller that
+The background check is stricter. It also skips a version with fewer than three
+parts, a pre-release, and a Go pseudo-version such as
+`v1.6.1-0.20260724161156-2c04703+dirty`, which is valid semver.
+`goselfupdate.IsReleaseVersion` is that stricter test. A caller that
 wants `update` to refuse those builds too checks it before calling `Update`.
 
 **Windows cannot overwrite a running executable.** There `Update` renames the

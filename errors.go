@@ -4,7 +4,8 @@ import "errors"
 
 var (
 	// ErrDevBuild is returned when the running version is empty, "dev", or
-	// anything else that does not parse as semver. With nothing to compare, an
+	// anything else that does not parse as a version. Parsing accepts one to
+	// three numeric parts, so "1.2" passes as 1.2.0. With nothing to compare, an
 	// update would discard a local build for a release that may be older. A Go
 	// pseudo-version parses as semver and is not refused here;
 	// [IsReleaseVersion] is the test that rejects it.
