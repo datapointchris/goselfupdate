@@ -10,10 +10,12 @@ import (
 	"go/token"
 	"go/types"
 	"io/fs"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 const modulePath = "github.com/datapointchris/goselfupdate"
@@ -31,6 +33,7 @@ const requestDoor = "(*GitHubSource).fetch"
 // Files are selected by the running platform's build constraints, so the
 // Windows-only install file is read on the Windows runner.
 func TestEveryRequestGoesThroughFetch(t *testing.T) {
+	useToolchainGOROOT(t)
 	root, err := filepath.Abs(".")
 	if err != nil {
 		t.Fatal(err)
@@ -51,6 +54,7 @@ func TestEveryRequestGoesThroughFetch(t *testing.T) {
 // TestTheRequestDoorCheckFailsOnABypass proves the check can fail, which is
 // what makes its passing evidence of anything.
 func TestTheRequestDoorCheckFailsOnABypass(t *testing.T) {
+	useToolchainGOROOT(t)
 	cases := map[string]string{
 		"aliased http import": `package p
 import web "net/http"
@@ -77,6 +81,23 @@ func f(c *http.Client, r *http.Request) { _, _ = c.Do(r) }`,
 			}
 		})
 	}
+}
+
+// useToolchainGOROOT points go/build at the toolchain's GOROOT when the test
+// binary records none. A binary built with -trimpath carries no GOROOT, and
+// go/importer then cannot find the standard library's export data.
+func useToolchainGOROOT(t *testing.T) {
+	t.Helper()
+	if build.Default.GOROOT != "" {
+		return
+	}
+	command := exec.CommandContext(t.Context(), "go", "env", "GOROOT")
+	command.WaitDelay = time.Second
+	output, err := command.Output()
+	if err != nil {
+		t.Fatalf("go env GOROOT: %v", err)
+	}
+	build.Default.GOROOT = strings.TrimSpace(string(output))
 }
 
 type requestScan struct {
