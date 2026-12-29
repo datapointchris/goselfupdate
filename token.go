@@ -30,13 +30,15 @@ const tokenCommandTimeout = 10 * time.Second
 // gpg, which holds the output pipe Output reads until it exits.
 const tokenCommandWaitDelay = 2 * time.Second
 
-func tokenFromEnv() string {
+// tokenFromEnv returns the first of $GITHUB_TOKEN and $GH_TOKEN that is set,
+// and the name of the variable that held it.
+func tokenFromEnv() (variable, token string) {
 	for _, name := range []string{"GITHUB_TOKEN", "GH_TOKEN"} {
 		if value := os.Getenv(name); value != "" {
-			return value
+			return name, value
 		}
 	}
-	return ""
+	return "", ""
 }
 
 // tokenFromCommand runs $GITHUB_TOKEN_COMMAND, or `gh auth token`.
@@ -55,18 +57,21 @@ func tokenFromEnv() string {
 // Never fails. No such command, a non-zero exit, a binary that is not installed
 // — every one degrades to an unauthenticated request, which still works against
 // a public repository.
-func tokenFromCommand() string {
+//
+// It returns the command line it ran beside the token, so a token GitHub
+// rejects is traced to the command that printed it.
+func tokenFromCommand() (command, token string) {
 	command, ok := os.LookupEnv(TokenCommandEnv)
 	if !ok {
 		command = DefaultTokenCommand
 	}
 	argv := splitCommand(command)
 	if len(argv) == 0 {
-		return ""
+		return command, ""
 	}
 	binary, err := exec.LookPath(argv[0])
 	if err != nil {
-		return ""
+		return command, ""
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), tokenCommandTimeout)
@@ -75,9 +80,9 @@ func tokenFromCommand() string {
 	cmd.WaitDelay = tokenCommandWaitDelay
 	out, err := cmd.Output()
 	if err != nil {
-		return ""
+		return command, ""
 	}
-	return strings.TrimSpace(string(out))
+	return command, strings.TrimSpace(string(out))
 }
 
 // splitCommand splits on whitespace, honoring single and double quotes.

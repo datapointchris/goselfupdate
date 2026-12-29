@@ -252,19 +252,19 @@ func TestGitHubSourceHonoursCustomAPIBase(t *testing.T) {
 func TestTokenFromEnv(t *testing.T) {
 	t.Setenv("GITHUB_TOKEN", "")
 	t.Setenv("GH_TOKEN", "")
-	if got := tokenFromEnv(); got != "" {
-		t.Errorf("got %q, want empty", got)
+	if variable, got := tokenFromEnv(); variable != "" || got != "" {
+		t.Errorf("got %q from %q, want nothing", got, variable)
 	}
 
 	t.Setenv("GH_TOKEN", "from-gh")
-	if got := tokenFromEnv(); got != "from-gh" {
-		t.Errorf("got %q, want from-gh", got)
+	if variable, got := tokenFromEnv(); variable != "GH_TOKEN" || got != "from-gh" {
+		t.Errorf("got %q from %q, want from-gh from GH_TOKEN", got, variable)
 	}
 
 	// GITHUB_TOKEN takes precedence.
 	t.Setenv("GITHUB_TOKEN", "from-github")
-	if got := tokenFromEnv(); got != "from-github" {
-		t.Errorf("got %q, want from-github", got)
+	if variable, got := tokenFromEnv(); variable != "GITHUB_TOKEN" || got != "from-github" {
+		t.Errorf("got %q from %q, want from-github from GITHUB_TOKEN", got, variable)
 	}
 }
 

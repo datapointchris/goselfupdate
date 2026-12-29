@@ -54,8 +54,9 @@ type GitHubSource struct {
 	// resolved caches the credential for this source's lifetime. A check that
 	// also fetches a changelog makes several requests, and the command behind
 	// this can be a vault unlock.
-	resolveOnce sync.Once
-	resolved    string
+	resolveOnce  sync.Once
+	resolved     string
+	resolvedFrom tokenOrigin
 
 	// HTTPClient performs requests. Defaults to http.DefaultClient.
 	HTTPClient *http.Client
@@ -281,24 +282,62 @@ func (s *GitHubSource) get(ctx context.Context, url string) ([]byte, error) {
 // interface learns either name.
 func (s *GitHubSource) credential() string {
 	s.resolveOnce.Do(func() {
-		for _, candidate := range []func() string{
-			func() string { return s.Token },
-			tokenFromEnv,
-			func() string {
-				if s.TokenFunc == nil {
-					return ""
-				}
-				return s.TokenFunc()
-			},
-			tokenFromCommand,
-		} {
-			if value := candidate(); value != "" {
-				s.resolved = value
-				return
-			}
-		}
+		s.resolved, s.resolvedFrom = s.findCredential()
 	})
 	return s.resolved
+}
+
+// findCredential returns the first non-empty token and where it came from.
+func (s *GitHubSource) findCredential() (string, tokenOrigin) {
+	if s.Token != "" {
+		return s.Token, tokenOrigin{callerField: "GitHubSource.Token"}
+	}
+	if variable, value := tokenFromEnv(); value != "" {
+		return value, tokenOrigin{variable: variable}
+	}
+	if s.TokenFunc != nil {
+		if value := s.TokenFunc(); value != "" {
+			return value, tokenOrigin{callerField: "GitHubSource.TokenFunc"}
+		}
+	}
+	if command, value := tokenFromCommand(); value != "" {
+		return value, tokenOrigin{command: command}
+	}
+	return "", tokenOrigin{}
+}
+
+// tokenOrigin is where a credential came from. A token GitHub rejects has to
+// be fixed where it was supplied, so the 401 message names that place and the
+// step that fixes it there. Exactly one field is set for a resolved token.
+type tokenOrigin struct {
+	// callerField is the GitHubSource field the calling program set.
+	callerField string
+	// variable is the environment variable that held the token.
+	variable string
+	// command is the command line that printed the token.
+	command string
+}
+
+// rejected is the error for a 401: GitHub refused the token as sent.
+func (o tokenOrigin) rejected(url string) error {
+	switch {
+	case o.callerField != "":
+		return fmt.Errorf("github rejected the token this program set in %s for %s; "+
+			"the program has to supply a token GitHub accepts", o.callerField, url)
+	case o.variable != "":
+		return fmt.Errorf("github rejected the token in $%s for %s; "+
+			"set $%s to a token GitHub accepts, or unset it to use the next credential source",
+			o.variable, url, o.variable)
+	case o.command == DefaultTokenCommand:
+		return fmt.Errorf("github rejected the token from `%s` for %s; run `gh auth login` to sign in again",
+			o.command, url)
+	case o.command != "":
+		return fmt.Errorf("github rejected the token printed by $%s (`%s`) for %s; "+
+			"make that command print a token GitHub accepts, or unset $%s to use `%s`",
+			TokenCommandEnv, o.command, url, TokenCommandEnv, DefaultTokenCommand)
+	default:
+		return fmt.Errorf("github: 401 Unauthorized for %s to a request with no token", url)
+	}
 }
 
 // fetch performs an authenticated GET. accept distinguishes an API read from an
@@ -332,7 +371,7 @@ func (s *GitHubSource) fetch(ctx context.Context, url, accept string) ([]byte, e
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, statusError(resp, url, token != "")
+		return nil, statusError(resp, url, s.resolvedFrom)
 	}
 
 	return io.ReadAll(io.LimitReader(resp.Body, maxResponseSize))
@@ -374,12 +413,14 @@ func secure(u *neturl.URL) bool {
 // statusError turns a failed response into a message that names the likely
 // cause. A bare "403 Forbidden" from GitHub is almost always rate limiting,
 // which is fixed by a token rather than by retrying.
-func statusError(resp *http.Response, url string, authenticated bool) error {
+// The origin is the zero value when the request carried no token.
+func statusError(resp *http.Response, url string, origin tokenOrigin) error {
+	authenticated := origin != tokenOrigin{}
 	switch {
 	case resp.StatusCode == http.StatusForbidden && resp.Header.Get("X-RateLimit-Remaining") == "0":
 		return &rateLimitError{authenticated: authenticated, resets: resetTime(resp.Header.Get("X-RateLimit-Reset"))}
 	case resp.StatusCode == http.StatusUnauthorized:
-		return fmt.Errorf("github rejected the token for %s", url)
+		return origin.rejected(url)
 	case resp.StatusCode == http.StatusNotFound:
 		return &notFoundError{url: url, authenticated: authenticated}
 	default:
