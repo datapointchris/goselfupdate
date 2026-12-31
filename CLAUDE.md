@@ -131,8 +131,9 @@ supported platform, and runs the suite on a Windows runner.
 
 ## Releasing
 
-Push to main. The workflow validates on three operating systems and then tags,
-so the conventional-commit type is what picks the version. A tag cannot be
+Push to main. The workflow runs the suite on Linux and Windows, builds and vets
+macOS and the other targets on Linux, and then tags, so the conventional-commit
+type is what picks the version. A tag cannot be
 retracted once the module proxy caches it, only superseded, so the checks run
 before the tag exists.
 
